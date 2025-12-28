@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>The Princess I Met | New Year</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400;1,600&family=Montserrat:wght@200;300;400&family=Mrs+Saint+Delafield&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            /* DEEP BLUE THEME */
+            --bg-color: #02040a;
+            --accent-color: #ffffff;
+            --text-secondary: #a0aab5;
+            
+            /* Glass */
+            --glass-bg: rgba(200, 220, 255, 0.03); 
+            --glass-border: rgba(200, 230, 255, 0.08);
+            --glass-highlight: rgba(255, 255, 255, 0.12);
+            --glass-blur: 40px;
+            --box-shadow: 0 40px 90px rgba(0, 5, 20, 0.8);
+
+            /* Motion */
+            --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body, html {
+            width: 100%; height: 100%; overflow: hidden;
+            background-color: var(--bg-color); 
+            background-image: radial-gradient(circle at 50% 120%, #081026, #000000 90%);
+            color: var(--accent-color);
+            font-family: 'Cormorant Garamond', serif;
+        }
+
+        /* 
+         * LAYERS 
+         */
+        canvas#physics-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 0; pointer-events: none;
+        }
+        
+        canvas#fireworks-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 5; pointer-events: none;
+        }
+
+        .moon-interface {
+            position: fixed; top: 40px; right: 40px; width: 50px; height: 50px; z-index: 100;
+            cursor: pointer; transition: transform 0.5s;
+        }
+        .moon-interface:hover { transform: scale(1.15) rotate(10deg); }
+        .moon-sphere {
+            width: 100%; height: 100%; border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #fff, #dceefc 30%, #5d7591 100%);
+            box-shadow: 0 0 35px rgba(200,225,255,0.25);
+        }
+
+        /* 
+         * STAGE 
+         */
+        #cinema-viewport {
+            position: relative; z-index: 10;
+            width: 100%; height: 100%;
+            display: flex; justify-content: center; align-items: center;
+            perspective: 2000px;
+        }
+
+        .glass-chassis {
+            position: relative;
+            background: var(--glass-bg);
+            backdrop-filter: blur(var(--glass-blur));
+            -webkit-backdrop-filter: blur(var(--glass-blur));
+            border: 1px solid var(--glass-border);
+            border-top-color: var(--glass-highlight);
+            border-radius: 20px;
+            box-shadow: var(--box-shadow);
+            transition: width 1s var(--ease-out-expo), height 1s var(--ease-out-expo), border-radius 0.8s ease;
+            display: flex; justify-content: center; align-items: center;
+            overflow: hidden;
+            opacity: 0; width: 300px; height: 100px; transform: translateY(30px);
+            animation: bootUp 1.2s var(--ease-out-expo) forwards 0.5s;
+        }
+        @keyframes bootUp { to { opacity: 1; transform: translateY(0); } }
+
+        .glass-chassis.shape-pill { border-radius: 100px; background: rgba(255,255,255,0.06); }
+        /* Larger border for single photo slide */
+        .glass-chassis.shape-photo { background: rgba(5,8,12,0.85); border-radius: 4px; } 
+
+        /* 
+         * CONTENT SLIDES 
+         */
+        .slide-container {
+            position: absolute; width: 100%; height: 100%; top: 0; left: 0;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            text-align: center;
+            opacity: 0; pointer-events: none;
+            transform: scale(0.95); transition: opacity 0.6s, transform 0.8s;
+        }
+        .slide-container.active { opacity: 1; pointer-events: all; transform: scale(1); transition-delay: 0.1s; }
+
+        /* Typography */
+        .p-text { 
+            font-size: 1.5rem; line-height: 1.6; margin-bottom: 25px; 
+            font-weight: 300; opacity: 0; transform: translateY(15px);
+            animation: textReveal 1s forwards; 
+        }
+        .p-text:nth-child(2) { animation-delay: 0.2s; }
+        .p-text:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes textReveal { to { opacity: 1; transform: translateY(0); } }
+
+        /* Buttons (Centered) */
+        .btn-glow {
+            appearance: none; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.25);
+            color: white; padding: 18px 50px; font-family: 'Cormorant Garamond', serif; font-size: 1.4rem; 
+            letter-spacing: 4px; text-transform: uppercase; border-radius: 60px; cursor: pointer; 
+            transition: 0.4s; position: relative; overflow: hidden; margin: 0 auto;
+        }
+        .btn-glow:hover { background: #fff; color: #000; box-shadow: 0 0 40px rgba(200, 230, 255, 0.4); letter-spacing: 6px; }
+        
+        .nav-dock { margin-top: 30px; display: flex; gap: 40px; justify-content: center; width: 100%; opacity: 0; animation: textReveal 1s forwards 1s; }
+        .lnk { background: none; border: none; color: #777; font-family: 'Montserrat', sans-serif; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 2px; cursor: pointer; border-bottom: 1px solid transparent; transition:0.3s; padding-bottom:3px; }
+        .lnk:hover { color: #fff; border-color: #fff; }
+
+        /* Countdown */
+        .timer-grid { display: flex; gap: 2rem; justify-content: center; }
+        .time-u { display: flex; flex-direction: column; align-items: center; }
+        .t-val { font-size: 4rem; font-weight: 200; line-height: 1; text-shadow: 0 0 30px rgba(255,255,255,0.3); }
+        .t-lbl { font-family: 'Montserrat', sans-serif; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 3px; color: #888; margin-top: 10px; }
+
+        /* Envelope */
+        .env-stage { perspective: 1200px; width: 300px; height: 200px; cursor: pointer; margin: 0 auto; }
+        .env-body { position: relative; width: 100%; height: 100%; background: #f0f0f0; border-radius: 4px; transform-style: preserve-3d; transition: transform 0.6s; box-shadow: 0 25px 60px rgba(0,0,0,0.5); }
+        .env-stage:hover .env-body { transform: translateY(-10px) rotateX(10deg); }
+        .env-flap { position: absolute; top: 0; left: 0; border-left: 150px solid transparent; border-right: 150px solid transparent; border-top: 130px solid #f9f9f9; transform-origin: top; transition: 0.8s; z-index: 5; }
+        .wax-seal { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); width: 50px; height: 50px; background: radial-gradient(circle at 30% 30%, #a32222, #600b0b); border-radius: 50%; z-index: 6; display:flex; justify-content:center; align-items:center; color:#fff; font-weight:bold; box-shadow: 0 4px 8px rgba(0,0,0,0.4); }
+        .env-stage.open .env-flap { transform: rotateX(180deg); z-index: 0; }
+        .env-stage.open .wax-seal { opacity: 0; pointer-events: none; }
+
+        .letter-content { background: #fffcf5; padding: 45px; color: #1a1a1a; max-width: 600px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); width: 100%; text-align: left; }
+        .sig { font-family: 'Mrs Saint Delafield', cursive; font-size: 2.5rem; margin-top: 25px; text-align: right; color: #333; }
+
+        /* 
+         * =========================================
+         * NEW: SINGLE PHOTO LAYOUT
+         * =========================================
+         */
+        .solo-photo-frame {
+            background: white;
+            padding: 15px 15px 70px 15px; /* Bottom padding for old polaroid feel, text goes under */
+            box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+            transform: rotate(-1deg);
+            margin-bottom: 2rem;
+            position: relative;
+        }
+        /* CHANGE THIS URL TO YOUR IMAGE */
+        .solo-img {
+            width: 320px;
+            height: 420px;
+            object-fit: cover;
+            display: block;
+            filter: sepia(10%);
+        }
+        
+        .solo-verse-container {
+            margin-top: 10px;
+            opacity: 0;
+            animation: fadeInSlow 1.5s forwards 0.5s;
+        }
+        .solo-verse-text {
+            font-size: 1.3rem;
+            font-style: italic;
+            color: #fff;
+            text-shadow: 0 2px 10px #000;
+            margin-bottom: 8px;
+        }
+        .solo-verse-ref {
+            font-family: 'Montserrat', sans-serif;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #ccc;
+        }
+        @keyframes fadeInSlow { to { opacity: 1; } }
+
+        /* FINALE */
+        .finale-title { font-family: 'Mrs Saint Delafield', cursive; font-size: 5rem; color: #fff; text-shadow: 0 0 30px rgba(255,255,255,0.6); margin-bottom: 20px; }
+        .finale-verse { font-size: 1.1rem; color: rgba(255,255,255,0.9); font-style: italic; opacity: 0.8; }
+
+        /* FOOTER */
+        #sticky-verse { position: fixed; bottom: 30px; width: 100%; text-align: center; color: rgba(255,255,255,0.4); z-index: 20; font-size: 0.9rem; pointer-events: none; transition: 1s; }
+        .hidden { opacity: 0 !important; }
+
+    </style>
+</head>
+<body>
+
+    <canvas id="physics-layer"></canvas>
+    <canvas id="fireworks-layer"></canvas>
+
+    <div class="moon-interface" id="moon-toggle">
+        <div class="moon-sphere"></div>
+    </div>
+
+    <div id="cinema-viewport">
+        <div class="glass-chassis" id="chassis">
+            
+            <!-- [0] COUNTDOWN -->
+            <div class="slide-container active" id="s-0">
+                <div class="timer-grid">
+                    <div class="time-u"><div class="t-val" id="d">00</div><div class="t-lbl">Days</div></div><div class="t-val">:</div>
+                    <div class="time-u"><div class="t-val" id="h">00</div><div class="t-lbl">Hrs</div></div><div class="t-val">:</div>
+                    <div class="time-u"><div class="t-val" id="m">00</div><div class="t-lbl">Min</div></div><div class="t-val">:</div>
+                    <div class="time-u"><div class="t-val" id="s">00</div><div class="t-lbl">Sec</div></div>
+                </div>
+            </div>
+
+            <!-- [1] ENTER -->
+            <div class="slide-container" id="s-1">
+                <button class="btn-glow" onclick="Director.go(2)">ENTER</button>
+            </div>
+
+            <!-- [2] WELCOME -->
+            <div class="slide-container" id="s-2">
+                <div class="prose">
+                    <div class="p-text">Elle,</div>
+                    <div class="p-text">This moment was carved out of the noise.</div>
+                    <div class="p-text">A place to step into the new year<br>gently, without expectation.</div>
+                    <div class="nav-dock"><button class="lnk" onclick="Director.next()">Begin</button></div>
+                </div>
+            </div>
+
+            <!-- [3] REFLECTION A -->
+            <div class="slide-container" id="s-3">
+                <div class="prose">
+                    <div class="p-text">As the year fades, it feels right to notice the quiet things.</div>
+                    <div class="p-text">Not everything arrives with noise.<br>The best things enter softly.</div>
+                    <div class="nav-dock">
+                        <button class="lnk" onclick="Director.prev()">Back</button>
+                        <button class="lnk" onclick="Director.next()">Next</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [4] REFLECTION B -->
+            <div class="slide-container" id="s-4">
+                <div class="prose">
+                    <div class="p-text">Your presence has been such a thing.</div>
+                    <div class="p-text">Measured, thoughtful, and steady.</div>
+                    <div class="p-text">Moving not with haste, but with grace.</div>
+                    <div class="nav-dock">
+                        <button class="lnk" onclick="Director.prev()">Back</button>
+                        <button class="lnk" onclick="Director.next()">Next</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [5] ENVELOPE -->
+            <div class="slide-container" id="s-5">
+                <div style="display:flex; flex-direction:column; align-items:center;">
+                    <div class="env-stage" onclick="Director.openEnvelope(this)">
+                        <div class="env-body">
+                            <div class="env-flap"></div>
+                            <div class="wax-seal">E</div>
+                        </div>
+                    </div>
+                    <div style="margin-top:25px; font-size:0.7rem; letter-spacing:3px; text-transform:uppercase; color:#778899;">Tap Seal To Open</div>
+                </div>
+            </div>
+
+            <!-- [6] LETTER -->
+            <div class="slide-container" id="s-6">
+                <div class="letter-content">
+                    <p style="margin-bottom:15px;">Elle,</p>
+                    <p style="margin-bottom:15px;line-height:1.7;">Before this year closes, there is something worth saying simply: Thank you.</p>
+                    <p style="margin-bottom:15px;line-height:1.7;">Thank you for the kindness you carry so naturally, and for the grace of being introduced to someone who reflects quiet goodness.</p>
+                    <p style="line-height:1.7;">May the year ahead surround you with what is good, honest, and blessed.</p>
+                    <div class="sig">Aaron Joy Thomas (Eric)</div>
+                </div>
+                <div class="nav-dock">
+                    <button class="lnk" style="border:1px solid #ccc; padding:12px 30px; opacity:0; transition:1s;" id="gallery-btn" onclick="Director.next()">One Last Thing</button>
+                </div>
+            </div>
+
+            <!-- [7] SINGLE PHOTO + VERSE -->
+            <div class="slide-container" id="s-7">
+                <div style="display:flex; flex-direction:column; align-items:center; justify-content:center;">
+                    
+                    <div class="solo-photo-frame">
+                        <!-- REPLACE SRC WITH YOUR IMAGE -->
+                        <img src="https://via.placeholder.com/400x500/eee/333?text=Her+Photo" class="solo-img">
+                    </div>
+
+                    <div class="solo-verse-container">
+                        <div class="solo-verse-text">"You are altogether beautiful, my darling; there is no flaw in you."</div>
+                        <div class="solo-verse-ref">- Song of Solomon 4:7</div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- [8] FINALE + FIREWORKS -->
+            <div class="slide-container" id="s-8">
+                <div style="text-align:center; padding:20px;">
+                    <div class="finale-title">Happy New Year, Elle</div>
+                    <div class="finale-verse">“Give thanks to the Lord, for He is good;<br>His love endures forever.”</div>
+                    <div style="font-size:0.8rem; margin-top:15px; opacity:0.6; text-transform:uppercase; letter-spacing:2px;">Psalm 107:1</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <div id="sticky-verse">© CZ Productions 2026. All rights reserved to Aaron Joy Thomas</div>
+
+<script>
+    /**
+     * =============================================================
+     * BLUE STAR PHYSICS
+     * =============================================================
+     */
+    const StarField = (() => {
+        const c = document.getElementById('physics-layer');
+        const x = c.getContext('2d');
+        let w, h, stars = [];
+
+        function resize() { w=c.width=window.innerWidth; h=c.height=window.innerHeight; }
+        function loop() {
+            x.clearRect(0,0,w,h);
+            x.fillStyle = "white";
+            stars.forEach(s => {
+                x.globalAlpha = Math.random()*0.8+0.2;
+                x.beginPath(); x.arc(s.x, s.y, s.size, 0, 6.28); x.fill();
+                s.x -= 0.2*s.z;
+                if(s.x < 0) s.x = w;
+            });
+            requestAnimationFrame(loop);
+        }
+        function init() {
+            resize(); window.onresize = resize;
+            for(let i=0; i<400; i++) stars.push({x:Math.random()*w, y:Math.random()*h, size:Math.random()*1.5, z:Math.random()});
+            loop();
+        }
+        return { init };
+    })();
+
+    /**
+     * =============================================================
+     * FIREWORKS ENGINE (Finale)
+     * =============================================================
+     */
+    const Fireworks = (() => {
+        const c = document.getElementById('fireworks-layer');
+        const ctx = c.getContext('2d');
+        let particles = [];
+        let isActive = false;
+        let w, h;
+
+        function resize() { w=c.width=window.innerWidth; h=c.height=window.innerHeight; }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x; this.y = y; this.color = color;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 4 + 1;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.life = 100;
+                this.decay = Math.random() * 0.8 + 0.5;
+            }
+            update() {
+                this.x += this.vx; this.y += this.vy;
+                this.vy += 0.05; // Gravity
+                this.life -= this.decay;
+                this.vx *= 0.98; this.vy *= 0.98; // Friction
+            }
+            draw() {
+                ctx.globalAlpha = this.life/100;
+                ctx.fillStyle = this.color;
+                ctx.beginPath(); ctx.arc(this.x, this.y, 2, 0, Math.PI*2); ctx.fill();
+            }
+        }
+
+        function createExplosion() {
+            const x = Math.random() * w;
+            const y = Math.random() * h * 0.5; // Top half
+            const colors = ['#fff', '#d4af37', '#88ccff', '#e6e6fa'];
+            const color = colors[Math.floor(Math.random()*colors.length)];
+            for(let i=0; i<60; i++) particles.push(new Particle(x, y, color));
+        }
+
+        function loop() {
+            if(!isActive) return;
+            ctx.clearRect(0,0,w,h);
+            
+            // Randomly trigger new one
+            if(Math.random() < 0.03) createExplosion();
+
+            particles = particles.filter(p => p.life > 0);
+            particles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(loop);
+        }
+
+        function start() {
+            resize(); isActive = true; loop();
+        }
+        return { start };
+    })();
+
+    /**
+     * =============================================================
+     * DIRECTOR (State Management)
+     * =============================================================
+     */
+    const Director = (() => {
+        const chassis = document.getElementById('chassis');
+        const footer = document.getElementById('sticky-verse');
+        let idx = 0;
+
+        // SLIDE DIMENSIONS
+        const layouts = [
+            { w:800, h:400 }, // 0 Countdown
+            { w:320, h:140, pill:true }, // 1 Enter
+            { w:650, h:500 }, // 2 Welcome
+            { w:750, h:500 }, // 3 Ref
+            { w:750, h:500 }, // 4 Ref
+            { w:600, h:550 }, // 5 Envelope
+            { w:750, h:650 }, // 6 Letter
+            { w:500, h:650 }, // 7 Solo Photo (New Vertical Sizing)
+            { w:850, h:500 }  // 8 Finale
+        ];
+
+        function resizeBox(targetIdx) {
+            const l = layouts[targetIdx] || { w:600, h:600 };
+            
+            // Shape Logic
+            if(l.pill) chassis.classList.add('shape-pill'); else chassis.classList.remove('shape-pill');
+            if(targetIdx === 7) chassis.classList.add('shape-photo'); else chassis.classList.remove('shape-photo');
+
+            // Set size
+            chassis.style.width = l.w + 'px';
+            chassis.style.height = l.h + 'px';
+        }
+
+        function go(targetIdx) {
+            if(targetIdx === 1) footer.classList.add('hidden');
+
+            const oldS = document.getElementById(`s-${idx}`);
+            const newS = document.getElementById(`s-${targetIdx}`);
+
+            if(oldS) { oldS.classList.remove('active'); oldS.style.opacity = 0; }
+
+            resizeBox(targetIdx);
+
+            setTimeout(() => {
+                if(newS) newS.classList.add('active');
+                if(targetIdx === 8) {
+                    footer.classList.remove('hidden');
+                    Fireworks.start(); // IGNITE FIREWORKS
+                }
+            }, 600);
+
+            // AUTO-ADVANCE LOGIC FOR PHOTO
+            if(targetIdx === 7) {
+                // Wait 4 seconds then go to Finale
+                setTimeout(() => { next(); }, 4000); 
+            }
+
+            idx = targetIdx;
+        }
+
+        function openEnvelope(el) {
+            if(el.classList.contains('open')) return;
+            el.classList.add('open');
+            setTimeout(() => {
+                go(6);
+                setTimeout(() => document.getElementById('gallery-btn').style.opacity = 1, 2000);
+            }, 1000);
+        }
+
+        function next() { go(idx + 1); }
+        function prev() { go(idx - 1); }
+
+        return { go, next, prev, openEnvelope };
+    })();
+    // TIMER
+const TimeEngine = (() => {
+
+    // ===============================
+    // CONFIGURATION
+    // ===============================
+    const TRIAL_MODE = false; // ⬅️ set to false for live New Year
+    const AUCKLAND_NEW_YEAR = "2026-01-01T00:00:00+13:00"; // Auckland (UTC+13)
+
+    function getTargetTime() {
+        if (TRIAL_MODE) {
+            // 5-second test countdown
+            return Date.now() + 5000;
+        }
+        // Real Auckland New Year timestamp
+        return new Date(AUCKLAND_NEW_YEAR).getTime();
+    }
+
+    function start() {
+        const target = getTargetTime();
+
+        const iv = setInterval(() => {
+            const diff = target - Date.now();
+
+            if (diff <= 0) {
+                clearInterval(iv);
+                Director.go(1); // move to ENTER
+                return;
+            }
+
+            const d = Math.floor(diff / 86400000);
+            const h = Math.floor((diff % 86400000) / 3600000);
+            const m = Math.floor((diff % 3600000) / 60000);
+            const s = Math.floor((diff % 60000) / 1000);
+
+            document.getElementById('d').innerText = d;
+            document.getElementById('h').innerText = ('0' + h).slice(-2);
+            document.getElementById('m').innerText = ('0' + m).slice(-2);
+            document.getElementById('s').innerText = ('0' + s).slice(-2);
+
+        }, 1000);
+    }
+
+    return { start };
+
+})();
+
+    window.onload = () => {
+        StarField.init();
+        TimeEngine.start();
+        document.getElementById('chassis').style.width = '800px';
+        document.getElementById('chassis').style.height = '400px';
+    };
+
+</script>
+</body>
+</html>
